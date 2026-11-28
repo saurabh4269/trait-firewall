@@ -42,7 +42,7 @@ await page.bringToFront();
 const term = rd.openTerminal({ cwd: `${REPO} && source demo/env.sh` });
 fs.writeFileSync('/tmp/rt_mainpid', String(main.pid));
 
-const leaf = t => `() => [...document.querySelectorAll("h1,h2,h3,h4,h5,h6,a,div,span,p,label,button")].find(e => e.children.length === 0 && e.textContent.trim() === ${JSON.stringify(t)} && e.offsetParent)`;
+const leaf = t => `() => [...document.querySelectorAll("body *")].filter(e => e.offsetParent && e.textContent.trim() === ${JSON.stringify(t)}).sort((a, b) => { const A = a.getBoundingClientRect(), B = b.getBoundingClientRect(); return A.width * A.height - B.width * B.height; })[0]`;
 const busy = () => { try { execSync('pgrep -f "trait-firewall/.venv/bin/tfw"'); return true; } catch { return false; } };
 async function run(cmd, { hold = 9000, max = 180000 } = {}) {      // type a command in OUR terminal, wait until tfw exits, hold the result
   await rd.termType(term, cmd, 16); await sleep(1500); const s = Date.now();
@@ -116,9 +116,18 @@ try {
   mark('s8_scan');
   await run('clear; tfw scan --health', { hold: 8000 }); mark('s8_scan_done');
   await showChrome(2, tFeat); hid('key', 'cmd+r'); await sleep(4500); mark('s8_features'); await sleep(5000);
-  await rd.clickOn(tFeat, leaf('Identities'), 900); await sleep(3500); mark('s8_identities');
-  await rd.moveTo(tFeat, '() => [...document.querySelectorAll("a,div,span")].find(e => e.children.length === 0 && /^h_[a-z2-7]{20}$/.test(e.textContent.trim()) && e.offsetParent)', 900); await sleep(4000);
-  await rd.clickOn(tFeat, '() => [...document.querySelectorAll("a,div,span")].find(e => e.children.length === 0 && /^h_[a-z2-7]{20}$/.test(e.textContent.trim()) && e.offsetParent)', 600); await sleep(3500);
+  for (let a = 0; a < 3 && !/\/(identities|users)/.test(tFeat.url()); a++) {
+    await rd.clickOn(tFeat, '() => [...document.querySelectorAll("a")].find(a => a.textContent.trim() === "Identities" && a.offsetParent) || [...document.querySelectorAll("body *")].filter(e => e.offsetParent && e.textContent.trim() === "Identities").pop()', 900);
+    for (let i = 0; i < 8 && !/\/(identities|users)/.test(tFeat.url()); i++) await sleep(500);
+  }
+  if (!/\/(identities|users)/.test(tFeat.url())) abort('identities page did not open: ' + tFeat.url());
+  const HFIND = '() => [...document.querySelectorAll("body *")].find(e => e.offsetParent && /^h_[a-z2-7]{20}$/.test(e.textContent.trim()) && ![...e.children].some(c => /^h_/.test(c.textContent.trim())))';
+  for (let i = 0; i < 30 && !(await tFeat.evaluate(f => !!new Function('return (' + f + ')')()(), HFIND)); i++) await sleep(500);
+  await sleep(1500); mark('s8_identities');
+  await rd.moveTo(tFeat, HFIND, 900); await sleep(4000);
+  await rd.clickOn(tFeat, HFIND, 600);
+  for (let i = 0; i < 30 && !(await tFeat.evaluate(() => [...document.querySelectorAll('h5')].some(h => h.textContent.trim() === 'Traits'))); i++) await sleep(500);
+  await sleep(1200);
   hid('move', 900, 500, 500); await rd.scrollToText(tFeat, 'Traits', 120); mark('s8_traits'); await sleep(10000); mark('s8_end');
 
   // S9: erase one person, signed receipt
@@ -126,7 +135,7 @@ try {
   await run(`clear; tfw erase ${ERASE} --apply --html out/receipt.html`, { hold: 8000 }); mark('s9_erase_done');
   await showChrome(6, tRcpt); hid('key', 'cmd+r'); await sleep(2500); mark('s9_receipt');
   hid('move', 735, 520, 700); await sleep(10000); mark('finished');
-} catch (e) { console.error(String(e)); ev.error = String(e); try { await page.screenshot({ path: `${out}/fail.png` }); } catch {} }
+} catch (e) { console.error(String(e)); ev.error = String(e); for (const [n, p] of [['1', page], ['2', tFeat], ['3', tPlat], ['4', tLive], ['5', tScan], ['6', tRcpt]]) { try { await p.screenshot({ path: `${out}/fail_tab${n}.png` }); } catch {} } }
 cap.stop();
 fs.writeFileSync(`${out}/events.json`, JSON.stringify({ ev, caps: cap.parts }, null, 1));
 try { process.kill(-srv.pid); } catch {}

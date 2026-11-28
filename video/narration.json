@@ -1,0 +1,62 @@
+{
+ "voice_id": "RFCzmMZyMwlVywrn2RLO",
+ "voice_name": "Kabir - Warm Baritone Narrator",
+ "model": "eleven_v3",
+ "output_format": "mp3_44100_128",
+ "settings": {
+  "stability": 0.5,
+  "similarity_boost": 0.8,
+  "style": 0.0,
+  "use_speaker_boost": true,
+  "speed": 1.0
+ },
+ "seed": 7,
+ "joiner": "newline",
+ "lines": [
+  [
+   "w01",
+   "This is self-hosted Flagsmith. Our family app sends traits, so segments can target people. Look at what Flagsmith keeps. Email. Name. Phone number. For every user, with no end date.",
+   0.7
+  ],
+  [
+   "w02",
+   "Trait Firewall starts with a scan. It reads Flagsmith's own database, read only. It finds five hundred and twenty six personal values. One hundred and ninety three sit where the dashboard never shows them. Experiment events. Old segment rules. The audit log.",
+   0.7
+  ],
+  [
+   "w03",
+   "The scan also reports inside Flagsmith, through Feature Health. Four features turn unhealthy. Each reason names the segment, and the trait it reads.",
+   0.7
+  ],
+  [
+   "w04",
+   "First, we record every user's flags as they are now. Then the app sends traffic through the firewall. We simulate these users. In monitor mode nothing changes yet. The firewall only shows what it would rewrite.",
+   0.7
+  ],
+  [
+   "w05",
+   "Flagsmith controls the firewall too. One flag turns it on. Another flag holds the policy. Now each request is rewritten before Flagsmith stores it. Emails become a domain. Ages become a band. Names disappear.",
+   0.7
+  ],
+  [
+   "w06",
+   "Next, the data that is already stored. Check lists the segment rules the policy would break. It gives the exact rewrite for each one. Migrate cleans the old identities, events and audit text. Then the rewrites go in.",
+   0.7
+  ],
+  [
+   "w07",
+   "Did anyone's flags change? Verify compares all one hundred and twenty users with the baseline. Apart from one rollout split, every user gets the same flags. Hashed identifiers move to new buckets once.",
+   0.7
+  ],
+  [
+   "w08",
+   "Scan again. Zero personal values. Every feature is healthy in Flagsmith. This identity now holds only coarse traits. A hashed identifier, an email domain, an age band.",
+   0.7
+  ],
+  [
+   "w09",
+   "Last, a user asks to be forgotten. One command removes them from every table, even the ones the A P I cannot reach. It writes a signed receipt. Real Flagsmith, real runs. The users are fake, Claude Code drove the screen, and this voice is A I.",
+   0
+  ]
+ ]
+}

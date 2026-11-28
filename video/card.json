@@ -1,0 +1,11 @@
+{"title": "Trait<br>Firewall",
+ "subtitle": "Find and stop personal data in self-hosted Flagsmith. Same flags for every user.",
+ "links": ["github.com/saurabh4269/trait-firewall", "./demo/run.sh  (one command)"],
+ "foot": "Toggle Wars · Track 03: Build on Open Source Flagsmith",
+ "heading": "What it did in this run",
+ "rows": [["Scan", "526 personal values found, 193 where the dashboard does not show them"],
+          ["Feature Health", "4 features marked unhealthy inside Flagsmith, then healthy"],
+          ["Firewall", "switched from monitor to enforce by a Flagsmith flag"],
+          ["Verify", "120 of 120 users keep their flags, apart from one rollout split"],
+          ["Erase", "one person removed from every table, signed receipt"]],
+ "notes": "Real self-hosted Flagsmith 2.295 and real runs. Users are simulated (Faker). Claude Code drove the mouse and keyboard. Voice, music and sound effects are AI-generated (ElevenLabs)."}

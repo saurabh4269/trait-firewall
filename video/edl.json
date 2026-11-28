@@ -1,0 +1,374 @@
+{
+ "take": "takes/t1",
+ "narration": "vo",
+ "out": "trait-firewall-demo.mp4",
+ "offset": 0.3,
+ "lead": 0.5,
+ "max_seconds": 180,
+ "steps": [
+  "Problem",
+  "Scan",
+  "Monitor",
+  "Enforce",
+  "Clean",
+  "Verify",
+  "Erase"
+ ],
+ "fine": "Real self-hosted Flagsmith, real runs \u00b7 users are simulated (Faker) \u00b7 Claude Code drove the mouse and keyboard \u00b7 voice, music and sound effects are AI (ElevenLabs)",
+ "style": {
+  "accent": "#F5B544"
+ },
+ "fonts": [],
+ "cap": {
+  "aspect": "wide",
+  "crop": {
+   "x": 0,
+   "y": 66,
+   "w": 2940,
+   "h": 1718
+  },
+  "background": {
+   "from": [
+    14,
+    26,
+    44
+   ],
+   "to": [
+    38,
+    70,
+    96
+   ],
+   "angle": 135,
+   "padding": 7.0,
+   "rounding": 18.0,
+   "shadow": 58.0
+  },
+  "cursor": {
+   "size": 150,
+   "ripple": {
+    "enabled": true,
+    "color": [
+     245,
+     181,
+     68
+    ],
+    "strength": 0.85,
+    "size": 1.25,
+    "duration": 0.7
+   }
+  }
+ },
+ "music": {
+  "file": "assets/music_bed.mp3",
+  "db": -23
+ },
+ "sfx": {
+  "whoosh": "assets/sfx_whoosh.mp3",
+  "chime": "assets/sfx_chime.mp3"
+ },
+ "sfx_events": [
+  [
+   "chime",
+   "s5_confirm+0.4"
+  ],
+  [
+   "chime",
+   "s8_scan_done+0.3"
+  ]
+ ],
+ "card": {
+  "image": "endcard.png",
+  "seconds": 7
+ },
+ "scenes": [
+  {
+   "vo": "w01",
+   "step": 0,
+   "caption": "Flagsmith keeps every <b>trait</b> it is sent",
+   "pad": 1.0,
+   "parts": [
+    [
+     "s1_identity+1",
+     "s1_end",
+     "fit"
+    ]
+   ],
+   "zooms": [
+    {
+     "from": 5.5,
+     "to": -0.6,
+     "amount": 1.3,
+     "cx": 0.6,
+     "cy": 0.5,
+     "whoosh": true
+    }
+   ]
+  },
+  {
+   "vo": "w02",
+   "step": 1,
+   "caption": "A read-only scan finds <b>526</b> personal values",
+   "pad": 1.0,
+   "parts": [
+    [
+     "s2_scan+0.3",
+     "s2_scan_done+2",
+     3.0
+    ],
+    [
+     "s2_report+0.5",
+     "s2_end",
+     2.0
+    ]
+   ],
+   "zooms": [
+    {
+     "from": 1.2,
+     "to": 6.0,
+     "amount": 1.2,
+     "cx": 0.0,
+     "cy": 0.0
+    },
+    {
+     "from": 8.0,
+     "to": 13.5,
+     "amount": 1.3,
+     "cx": 0.5,
+     "cy": 0.3,
+     "whoosh": true
+    }
+   ]
+  },
+  {
+   "vo": "w03",
+   "step": 1,
+   "caption": "Findings show up in Flagsmith's <b>Feature Health</b>",
+   "pad": 1.0,
+   "parts": [
+    [
+     "s3_features-0.5",
+     "s3_health",
+     2.0
+    ],
+    [
+     "s3_health",
+     "s3_end-3",
+     1.0
+    ]
+   ],
+   "zooms": [
+    {
+     "from": 8.5,
+     "to": -0.6,
+     "amount": 1.4,
+     "cx": 0.74,
+     "cy": 0.32,
+     "whoosh": true
+    }
+   ]
+  },
+  {
+   "vo": "w04",
+   "step": 2,
+   "caption": "Monitor mode shows what it <b>would</b> rewrite",
+   "pad": 1.0,
+   "parts": [
+    [
+     "s4_baseline+0.3",
+     "s4_app",
+     3.0
+    ],
+    [
+     "s4_live_monitor",
+     "s4_end",
+     1.0
+    ]
+   ],
+   "zooms": [
+    {
+     "from": 8.0,
+     "to": -0.6,
+     "amount": 1.3,
+     "cx": 0.5,
+     "cy": 0.32,
+     "whoosh": true
+    }
+   ]
+  },
+  {
+   "vo": "w05",
+   "step": 3,
+   "caption": "One Flagsmith flag turns <b>enforce</b> on",
+   "pad": 1.0,
+   "parts": [
+    [
+     "s5_platform",
+     "s5_confirm+1",
+     1.0
+    ],
+    [
+     "s5_confirm+1",
+     "s5_enforce_seen",
+     2.0
+    ],
+    [
+     "s5_enforce_seen",
+     "s5_end-4",
+     1.5
+    ]
+   ],
+   "zooms": [
+    {
+     "from": 1.5,
+     "to": 9.5,
+     "amount": 1.35,
+     "cx": 0.55,
+     "cy": 0.42
+    },
+    {
+     "from": 13.5,
+     "to": -0.6,
+     "amount": 1.25,
+     "cx": 0.6,
+     "cy": 0.6,
+     "whoosh": true
+    }
+   ]
+  },
+  {
+   "vo": "w06",
+   "step": 4,
+   "caption": "Check, then <b>migrate</b> what is already stored",
+   "pad": 1.0,
+   "parts": [
+    [
+     "s6_check+0.3",
+     "s6_check_done",
+     2.5
+    ],
+    [
+     "s6_check_done",
+     "s6_end",
+     2.0
+    ]
+   ],
+   "zooms": [
+    {
+     "from": 1.5,
+     "to": -0.6,
+     "amount": 1.15,
+     "cx": 0.0,
+     "cy": 0.0
+    }
+   ]
+  },
+  {
+   "vo": "w07",
+   "step": 5,
+   "caption": "Same flags for <b>120 of 120</b> users, apart from one split",
+   "pad": 1.0,
+   "parts": [
+    [
+     "s7_verify+0.3",
+     "s7_verify+8",
+     3.0
+    ],
+    [
+     "s7_verify+8",
+     "s7_end",
+     1.4
+    ]
+   ],
+   "zooms": [
+    {
+     "from": 3.5,
+     "to": -0.6,
+     "amount": 1.4,
+     "cx": 0.0,
+     "cy": 0.0,
+     "whoosh": true
+    }
+   ]
+  },
+  {
+   "vo": "w08",
+   "step": 5,
+   "caption": "<b>Zero</b> personal values left",
+   "pad": 1.0,
+   "parts": [
+    [
+     "s8_scan+0.3",
+     "s8_scan_done",
+     2.5
+    ],
+    [
+     "s8_scan_done",
+     "s8_features+4",
+     2.0
+    ],
+    [
+     "s8_identities-1",
+     "s8_traits",
+     2.5
+    ],
+    [
+     "s8_traits",
+     "s8_end-2",
+     1.2
+    ]
+   ],
+   "zooms": [
+    {
+     "from": 0.8,
+     "to": 5.0,
+     "amount": 1.3,
+     "cx": 0.0,
+     "cy": 0.0
+    },
+    {
+     "from": 17.0,
+     "to": -0.6,
+     "amount": 1.3,
+     "cx": 0.58,
+     "cy": 0.45,
+     "whoosh": true
+    }
+   ]
+  },
+  {
+   "vo": "w09",
+   "step": 6,
+   "caption": "Erase one person, with a <b>signed</b> receipt",
+   "pad": 1.5,
+   "parts": [
+    [
+     "s9_erase+0.3",
+     "s9_erase_done",
+     2.5
+    ],
+    [
+     "s9_receipt",
+     "finished-0.5",
+     1.0
+    ]
+   ],
+   "zooms": [
+    {
+     "from": 0.8,
+     "to": 6.0,
+     "amount": 1.2,
+     "cx": 0.0,
+     "cy": 0.0
+    },
+    {
+     "from": 9.0,
+     "to": -0.6,
+     "amount": 1.25,
+     "cx": 0.5,
+     "cy": 0.35,
+     "whoosh": true
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,192 @@
+1
+00:00:00,500 --> 00:00:02,516
+This is self-hosted Flagsmith.
+
+2
+00:00:02,516 --> 00:00:06,481
+Our family app sends traits, so segments can target people.
+
+3
+00:00:06,481 --> 00:00:08,430
+Look at what Flagsmith keeps.
+
+4
+00:00:08,430 --> 00:00:08,833
+Email.
+
+5
+00:00:08,833 --> 00:00:09,169
+Name.
+
+6
+00:00:09,169 --> 00:00:10,042
+Phone number.
+
+7
+00:00:10,042 --> 00:00:12,260
+For every user, with no end date.
+
+8
+00:00:13,260 --> 00:00:15,189
+Trait Firewall starts with a scan.
+
+9
+00:00:15,189 --> 00:00:17,743
+It reads Flagsmith's own database, read only.
+
+10
+00:00:17,743 --> 00:00:20,750
+It finds five hundred and twenty six personal values.
+
+11
+00:00:20,750 --> 00:00:24,723
+One hundred and ninety three sit where the dashboard never shows them.
+
+12
+00:00:24,723 --> 00:00:25,744
+Experiment events.
+
+13
+00:00:25,744 --> 00:00:26,766
+Old segment rules.
+
+14
+00:00:26,766 --> 00:00:27,560
+The audit log.
+
+15
+00:00:31,781 --> 00:00:35,384
+The scan also reports inside Flagsmith, through Feature Health.
+
+16
+00:00:35,384 --> 00:00:37,043
+Four features turn unhealthy.
+
+17
+00:00:37,043 --> 00:00:40,131
+Each reason names the segment, and the trait it reads.
+
+18
+00:00:48,386 --> 00:00:51,395
+First, we record every user's flags as they are now.
+
+19
+00:00:51,395 --> 00:00:54,172
+Then the app sends traffic through the firewall.
+
+20
+00:00:54,172 --> 00:00:55,561
+We simulate these users.
+
+21
+00:00:55,561 --> 00:00:57,644
+In monitor mode nothing changes yet.
+
+22
+00:00:57,644 --> 00:01:00,306
+The firewall only shows what it would rewrite.
+
+23
+00:01:05,306 --> 00:01:07,558
+Flagsmith controls the firewall too.
+
+24
+00:01:07,558 --> 00:01:08,872
+One flag turns it on.
+
+25
+00:01:08,872 --> 00:01:10,750
+Another flag holds the policy.
+
+26
+00:01:10,750 --> 00:01:14,316
+Now each request is rewritten before Flagsmith stores it.
+
+27
+00:01:14,316 --> 00:01:15,756
+Emails become a domain.
+
+28
+00:01:15,756 --> 00:01:16,944
+Ages become a band.
+
+29
+00:01:16,944 --> 00:01:17,946
+Names disappear.
+
+30
+00:01:26,095 --> 00:01:28,312
+Next, the data that is already stored.
+
+31
+00:01:28,312 --> 00:01:31,405
+Check lists the segment rules the policy would break.
+
+32
+00:01:31,405 --> 00:01:33,739
+It gives the exact rewrite for each one.
+
+33
+00:01:33,739 --> 00:01:37,065
+Migrate cleans the old identities, events and audit text.
+
+34
+00:01:37,065 --> 00:01:38,465
+Then the rewrites go in.
+
+35
+00:01:46,213 --> 00:01:47,734
+Did anyone's flags change?
+
+36
+00:01:47,734 --> 00:01:51,652
+Verify compares all one hundred and twenty users with the baseline.
+
+37
+00:01:51,652 --> 00:01:55,220
+Apart from one rollout split, every user gets the same flags.
+
+38
+00:01:55,220 --> 00:01:57,793
+Hashed identifiers move to new buckets once.
+
+39
+00:02:03,581 --> 00:02:04,348
+Scan again.
+
+40
+00:02:04,348 --> 00:02:05,813
+Zero personal values.
+
+41
+00:02:05,813 --> 00:02:08,464
+Every feature is healthy in Flagsmith.
+
+42
+00:02:08,464 --> 00:02:11,463
+This identity now holds only coarse traits.
+
+43
+00:02:11,463 --> 00:02:14,951
+A hashed identifier, an email domain, an age band.
+
+44
+00:02:27,982 --> 00:02:30,132
+Last, a user asks to be forgotten.
+
+45
+00:02:30,132 --> 00:02:35,192
+One command removes them from every table, even the ones the A P I cannot reach.
+
+46
+00:02:35,192 --> 00:02:36,899
+It writes a signed receipt.
+
+47
+00:02:36,899 --> 00:02:38,544
+Real Flagsmith, real runs.
+
+48
+00:02:38,544 --> 00:02:43,097
+The users are fake, Claude Code drove the screen, and this voice is A I.
+
