@@ -6,7 +6,7 @@ Find the personal data in your self-hosted Flagsmith, keep new personal data out
 
 Built for **Toggle Wars** (WeMakeDevs x Flagsmith, Nov 2026), Track 03: Build on Open Source Flagsmith.
 
-**Demo video (2:51):** _link added after upload_ · the film file is `video/trait-firewall-demo.mp4` in the release.
+**Demo video (2:51):** [trait-firewall-demo.mp4](https://github.com/saurabh4269/trait-firewall/releases/download/v0.1.0/trait-firewall-demo.mp4) (release v0.1.0). Subtitles and the voice-only cut: see [`video/AUDIT.md`](video/AUDIT.md).
 
 <p align="center"><img src="docs/img/flagsmith-unhealthy.png" width="860" alt="Flagsmith's own Features page: four features marked Unhealthy by Trait Firewall through Feature Health"></p>
 <p align="center"><sub>Flagsmith's own dashboard, self-hosted. Trait Firewall marked these features Unhealthy through Feature Health because their segments read personal data.</sub></p>
