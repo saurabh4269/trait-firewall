@@ -7,3 +7,6 @@ vo*/
 render/
 q*.jpg
 film_sheet.jpg
+teaser/vo/
+teaser/*.mp4
+teaser/teaser_sheet.jpg

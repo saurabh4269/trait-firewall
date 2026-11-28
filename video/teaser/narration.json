@@ -1,0 +1,14 @@
+{
+ "voice_id": "RFCzmMZyMwlVywrn2RLO", "voice_name": "Kabir - Warm Baritone Narrator", "model": "eleven_v3",
+ "output_format": "mp3_44100_128",
+ "settings": {"stability": 0.5, "similarity_boost": 0.8, "style": 0.0, "use_speaker_boost": true, "speed": 1.0},
+ "seed": 11, "joiner": "newline",
+ "lines": [
+  ["t1", "Your self-hosted Flagsmith keeps every trait. Emails. Names. Phone numbers.", 0.5],
+  ["t2", "Trait Firewall finds them. Even where the dashboard never looks.", 0.5],
+  ["t3", "It marks the risky features, inside Flagsmith.", 0.5],
+  ["t4", "One flag turns the firewall on.", 0.5],
+  ["t5", "Every user keeps the same flags. Zero personal data stays.", 0.5],
+  ["t6", "Trait Firewall. For open source Flagsmith.", 0]
+ ]
+}
