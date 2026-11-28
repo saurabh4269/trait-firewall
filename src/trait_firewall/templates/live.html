@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trait Firewall Live</title>
+<style>/*CSS*/
+.top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.live { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 0 var(--ok); animation: p 1.6s infinite; }
+@keyframes p { 0% { box-shadow: 0 0 0 0 rgba(21,128,61,.45); } 70% { box-shadow: 0 0 0 8px rgba(21,128,61,0); } 100% { box-shadow: 0 0 0 0 rgba(21,128,61,0); } }
+.cols { display: grid; grid-template-columns: 1fr 1.6fr; gap: 16px; margin-top: 8px; }
+@media (max-width: 820px) { .cols { grid-template-columns: 1fr; } }
+.rule { display: flex; justify-content: space-between; align-items: center; padding: 9px 16px; border-bottom: 1px solid var(--line); }
+.rule:last-child { border-bottom: 0; }
+.feed { max-height: 560px; overflow: auto; }
+.ev { padding: 11px 16px; border-bottom: 1px solid var(--line); animation: in .35s ease; }
+@keyframes in { from { background: var(--info-bg); } to { background: transparent; } }
+.ev .meta { display: flex; gap: 10px; color: var(--faint); font-size: 12px; margin-bottom: 6px; }
+.ev .acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.arrow { color: var(--faint); }
+.empty { padding: 28px 16px; color: var(--muted); text-align: center; }
+</style></head>
+<body><div class="wrap">
+  <div class="top">
+    <div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2.8 4.5 5.6v6.1c0 4.6 3.1 8.2 7.5 9.5 4.4-1.3 7.5-4.9 7.5-9.5V5.6L12 2.8Z"/><path d="M9.5 15.5V8.5h5.2l-1.2 1.75 1.2 1.75H9.5"/></svg> Trait Firewall</div>
+    <div class="live"><span class="pulse"></span><span id="up">connecting…</span></div>
+  </div>
+  <h1>What reaches Flagsmith</h1>
+  <p class="sub">Every identify, trait and experiment event passes through this firewall first. Values are never shown or stored here.</p>
+
+  <div class="stats">
+    <div class="stat"><div class="n" id="s-req">0</div><div class="l">requests forwarded</div></div>
+    <div class="stat"><div class="n" id="s-ids">0</div><div class="l">identities</div></div>
+    <div class="stat ok"><div class="n" id="s-kept">0</div><div class="l">personal values kept out of storage</div></div>
+    <div class="stat"><div class="n" id="s-rw">0</div><div class="l">requests rewritten</div></div>
+  </div>
+
+  <div class="cols">
+    <div>
+      <h2>Policy</h2>
+      <div class="card" id="policy"></div>
+      <h2>By trait</h2>
+      <div class="card" id="bykey"><div class="empty">No rewrites yet</div></div>
+    </div>
+    <div>
+      <h2>Live decisions</h2>
+      <div class="card feed" id="feed"><div class="empty">Waiting for traffic. Point an SDK's api_url at this address.</div></div>
+    </div>
+  </div>
+</div>
+<script>
+const CHIP = { derive: "ok", drop: "ok", hash: "ok", transient: "info", scrub: "ok" };
+const VERB = { derive: "→", drop: "dropped", hash: "hashed", transient: "not stored", scrub: "redacted" };
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+let seen = 0;
+function chip(a) {
+  const k = a.key === "$identifier" ? "identifier" : a.key === "$metadata" ? "metadata" : a.key;
+  const body = a.action === "derive" ? `${esc(k)} <span class="arrow">→</span> ${esc(a.into)}` : `${esc(k)} ${VERB[a.action] || esc(a.action)}`;
+  const why = a.reason === "detected" ? ` title="found ${esc(a.kind)} in the value"` : "";
+  return `<span class="chip ${CHIP[a.action] || ""}"${why}>${body}${a.reason === "detected" ? " ·&nbsp;auto" : ""}</span>`;
+}
+async function tick() {
+  try {
+    const r = await fetch("/_tfw/api/stats", { cache: "no-store" });
+    const s = await r.json();
+    document.getElementById("up").textContent = `live · forwarding to ${s.upstream}`;
+    document.getElementById("s-req").textContent = s.requests;
+    document.getElementById("s-ids").textContent = s.identities;
+    document.getElementById("s-rw").textContent = s.rewritten;
+    const kept = ["derive", "drop", "hash", "transient", "scrub"].reduce((n, k) => n + (s.by_action[k] || 0), 0);
+    document.getElementById("s-kept").textContent = kept;
+    const rules = Object.entries(s.policy.rules);
+    document.getElementById("policy").innerHTML =
+      `<div class="rule"><span class="mono">identifier</span><span class="chip">${esc(s.policy.identifier)}</span></div>` +
+      rules.map(([k, r]) => `<div class="rule"><span class="mono">${esc(k)}</span><span class="chip ${CHIP[r.action] || ""}">${esc(r.action)}${r.into ? " → " + esc(r.into) : ""}</span></div>`).join("") +
+      `<div class="rule"><span class="mono" style="color:var(--faint)">any other trait</span><span class="chip">${esc(s.policy.default)}; personal data found → ${esc(s.policy.on_detect)}</span></div>`;
+    if (s.by_key.length) document.getElementById("bykey").innerHTML = s.by_key.map(b =>
+      `<div class="rule"><span>${chip({ key: b.key, action: b.action, into: (s.policy.rules[b.key] || {}).into })}</span><span class="mono">${b.count}</span></div>`).join("");
+    if (s.recent.length && s.rewritten !== seen) {
+      seen = s.rewritten;
+      document.getElementById("feed").innerHTML = s.recent.map(e => `<div class="ev">
+        <div class="meta"><span>${new Date(e.t * 1000).toLocaleTimeString()}</span><span class="mono">${esc(e.path.replace("/api/v1/", ""))}</span>
+        ${e.identity ? `<span class="mono">id ${esc(e.identity)}</span>` : ""}</div>
+        <div class="acts">${e.actions.map(chip).join("")}</div></div>`).join("");
+    }
+  } catch (e) { document.getElementById("up").textContent = "firewall not reachable"; document.querySelector(".pulse").style.cssText = "background:var(--faint);animation:none"; }
+}
+tick(); setInterval(tick, 1000);
+</script></body></html>

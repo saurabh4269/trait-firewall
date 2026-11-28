@@ -1,0 +1,36 @@
+[project]
+name = "trait-firewall"
+version = "0.1.0"
+description = "Find and stop personal data in self-hosted Flagsmith: scan, policy proxy, erasure receipts."
+readme = "README.md"
+license = "BSD-3-Clause"
+requires-python = ">=3.12"
+dependencies = [
+    "httpx>=0.27",
+    "starlette>=0.40",
+    "uvicorn>=0.30",
+    "pyyaml>=6.0",
+    "jinja2>=3.1",
+    "typer>=0.12",
+    "psycopg[binary]>=3.2",
+]
+
+[project.optional-dependencies]
+demo = ["faker>=30"]
+
+[project.scripts]
+tfw = "trait_firewall.cli:app"
+
+[dependency-groups]
+dev = ["pytest>=8", "faker>=30"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/trait_firewall"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["live: needs a running Flagsmith at TFW_FLAGSMITH_URL"]

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Erasure Receipt</title><style>{{ css }}
+.receipt { max-width: 720px; }
+.kv { display: grid; grid-template-columns: 170px 1fr; gap: 6px 16px; padding: 16px 18px; }
+.kv div:nth-child(odd) { color: var(--muted); }
+.sig { word-break: break-all; }
+.state { width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 12px; font-weight: 700; }
+.state.done { background: var(--ok-bg); color: var(--ok); }
+.state.none { background: var(--soft); color: var(--faint); }
+.state.todo { background: var(--risk-bg); color: var(--risk); }
+</style></head>
+<body><div class="wrap receipt">
+  <div class="brand">{{ logo }} Trait Firewall</div>
+  <h1>{{ 'Erasure receipt' if d.applied else 'Erasure plan (dry run)' }}</h1>
+  <p class="sub">{{ 'Personal data for this person was removed from Flagsmith.' if d.applied else 'Nothing was changed. This is what --apply would do.' }}</p>
+
+  <div class="card" style="margin-top:20px"><div class="kv">
+    <div>Request</div><div class="mono">{{ d.request_id }}</div>
+    <div>Subject</div><div class="mono">{{ d.subject_fingerprint }} <span class="chip">fingerprint, not the identifier</span></div>
+    <div>Flagsmith</div><div class="mono">{{ d.target }}</div>
+    <div>Started</div><div class="mono">{{ d.started }}</div>
+    <div>Finished</div><div class="mono">{{ d.finished }}</div>
+    <div>Tool</div><div class="mono">{{ d.tool }}</div>
+  </div></div>
+
+  <h2>Steps</h2>
+  <div class="card"><table>
+    <thead><tr><th></th><th>What</th><th class="hide-sm">Where</th><th class="num">Found</th><th>Action</th></tr></thead>
+    <tbody>
+    {% for s in d.steps %}
+    <tr>
+      <td>{% if s.done %}<span class="state done">✓</span>{% elif s.found == 0 %}<span class="state none">–</span>{% else %}<span class="state todo">!</span>{% endif %}</td>
+      <td>{{ s.location }}{% if s.note %}<div style="color:var(--faint);font-size:12px">{{ s.note }}</div>{% endif %}</td>
+      <td class="mono hide-sm">{{ s.where }}</td>
+      <td class="num">{{ s.found }}</td>
+      <td>{{ s.action }}</td>
+    </tr>
+    {% endfor %}
+    </tbody></table></div>
+
+  <h2>Signature</h2>
+  <div class="card" style="padding:16px 18px"><div class="mono sig">{{ d.signature }}</div>
+    <p class="note" style="margin:8px 0 0">Check it with <span class="mono">tfw verify-receipt receipt.json</span> and the same key. Any edit to this receipt breaks the signature.</p></div>
+</div></body></html>

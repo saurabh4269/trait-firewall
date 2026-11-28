@@ -1,0 +1,82 @@
+# Self-hosted Flagsmith (official images, same settings as Flagsmith's own docker-compose.yml)
+# plus Trait Firewall in front of its SDK API.
+#
+#   cp .env.example .env && docker compose up -d
+#   Flagsmith dashboard  http://localhost:8000
+#   Firewall (SDK URL)   http://localhost:8080/api/v1/     live view: http://localhost:8080/_tfw
+#   Postgres (read-only scans, erase --db)  localhost:5433, bound to 127.0.0.1 only
+
+x-flagsmith-env: &flagsmith-env
+  DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-password}@postgres:5432/flagsmith
+  USE_POSTGRES_FOR_ANALYTICS: 'true'
+  ENVIRONMENT: production
+  DJANGO_ALLOWED_HOSTS: '*'
+  FLAGSMITH_DOMAIN: localhost:8000
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-change-me}
+  WAREHOUSE_CREDENTIALS_SECRET: ${WAREHOUSE_CREDENTIALS_SECRET:-change-me}
+  TASK_RUN_METHOD: TASK_PROCESSOR
+  PROMETHEUS_ENABLED: 'true'
+  EXPERIMENTATION_ENABLED: 'true'
+
+volumes:
+  pgdata:
+  tfwdata:
+
+services:
+  postgres:
+    image: postgres:15.5-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
+      POSTGRES_DB: flagsmith
+    ports:
+      - 127.0.0.1:5433:5432
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -d flagsmith -U postgres']
+      interval: 2s
+      timeout: 2s
+      retries: 20
+      start_period: 20s
+
+  migrate-db:
+    image: docker.flagsmith.com/flagsmith/flagsmith:${FLAGSMITH_VERSION:-latest}
+    command: [migrate]
+    environment: *flagsmith-env
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  flagsmith:
+    image: docker.flagsmith.com/flagsmith/flagsmith:${FLAGSMITH_VERSION:-latest}
+    restart: unless-stopped
+    command: [serve]
+    environment: *flagsmith-env
+    ports:
+      - 8000:8000
+    depends_on:
+      migrate-db: {condition: service_completed_successfully}
+
+  flagsmith-task-processor:
+    image: docker.flagsmith.com/flagsmith/flagsmith:${FLAGSMITH_VERSION:-latest}
+    restart: unless-stopped
+    command: [run-task-processor]
+    environment: *flagsmith-env
+    depends_on:
+      migrate-db: {condition: service_completed_successfully}
+
+  firewall:
+    build: .
+    restart: unless-stopped
+    environment:
+      TFW_UPSTREAM: http://flagsmith:8000
+      TFW_POLICY: /policy/traits.policy.yaml
+      TFW_SECRET: ${TFW_SECRET:?set TFW_SECRET in .env}
+      TFW_STORE: /data/seen.sqlite
+    volumes:
+      - ./traits.policy.yaml:/policy/traits.policy.yaml:ro
+      - tfwdata:/data
+    ports:
+      - 8080:8080
+    depends_on:
+      - flagsmith

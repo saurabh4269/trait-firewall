@@ -1,0 +1,25 @@
+# Trait Firewall policy for the demo project.
+# Actions: keep | transient | drop | hash | derive
+#   transient = Flagsmith evaluates it for this request but does not store it (Flagsmith's own `transient: true`)
+#   derive    = store a coarse version instead; the original goes along as transient unless `original: drop`
+version: 1
+secret_env: TFW_SECRET
+
+# Identifiers that look like personal data (emails, phone numbers) are stored as an HMAC.
+# Opaque ids like "user-8f3a" pass through unchanged.
+identifier: hash_if_pii
+
+traits:
+  email:   {action: derive, using: email_domain, into: email_domain}
+  phone:   {action: derive, using: phone_country, into: phone_country}
+  age:     {action: derive, using: age_band, into: age_band}
+  name:    drop
+  city:    transient
+
+# Traits not listed above are kept, unless their value contains personal data
+# (an email, phone, Aadhaar, PAN, card or IP address), in which case they are sent as transient.
+default: keep
+on_detect: transient
+
+events:
+  scrub_metadata: true   # replace personal data inside experiment event metadata with [email], [phone], ...
