@@ -1,2 +1,0 @@
-file 'main_ov.mp4'
-file 'card.mp4'

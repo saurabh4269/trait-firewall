@@ -4,3 +4,6 @@ takes/
 vo*/
 *.wav
 *.mp3
+render/
+q*.jpg
+film_sheet.jpg
