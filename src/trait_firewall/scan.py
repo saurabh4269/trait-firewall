@@ -85,6 +85,7 @@ class ScanResult:
     environments: list[str] = field(default_factory=list)
     people: set[str] = field(default_factory=set)
     notes: list[str] = field(default_factory=list)
+    trait_keys: dict[str, dict[str, int]] = field(default_factory=lambda: defaultdict(lambda: defaultdict(int)))
 
     def hit(self, location: str, env: str, key: str, h: detect.Hit, person: str | None) -> None:
         k = (location, env, key, h.kind, h.source)
@@ -110,6 +111,7 @@ class ScanResult:
             "by_location": [{"location": k, "label": LOCATIONS[k][0], "count": v,
                              "hidden_in_ui": k in HIDDEN_IN_UI} for k, v in by_loc.items()],
             "findings": rows, "notes": self.notes,
+            "stored_trait_keys": {k: dict(v) for k, v in self.trait_keys.items()},
         }
 
 
@@ -153,6 +155,7 @@ def scan_api(fs: Flagsmith, project_ids: Iterable[int] | None = None, max_identi
                 _scan_text(res, "identifier", ename, "identifier", identifier, identifier)
                 for t in fs.traits(env["api_key"], ident["id"]):
                     res.totals["traits"] += 1
+                    res.trait_keys[ename][t["trait_key"]] += 1
                     _scan_trait(res, "trait", ename, t["trait_key"], trait_value(t), identifier)
     res.notes.append("API mode cannot see the audit log, rule history, experiment events or raw evaluations. "
                      "Self-hosted? Add --db for a full scan.")
@@ -190,6 +193,7 @@ def scan_db(dsn: str, max_rows: int = 200_000) -> ScanResult:
                 "t.float_value, t.boolean_value from environments_trait t join environments_identity i "
                 "on i.id = t.identity_id limit %s", (max_rows,)):
             res.totals["traits"] += 1
+            res.trait_keys[envs.get(env_id, ("?",))[0]][key] += 1
             v = {"int": i, "float": f, "bool": b}.get(vtype, s)
             _scan_trait(res, "trait", envs.get(env_id, ("?",))[0], key, v, identifier)
 

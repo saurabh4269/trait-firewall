@@ -1,0 +1,6 @@
+takes/
+*.mp4
+*.cap/
+vo*/
+*.wav
+*.mp3

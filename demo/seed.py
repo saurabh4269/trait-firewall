@@ -122,10 +122,49 @@ def setup(url: str = URL) -> None:
                 body["feature_state_value"] = {"type": "unicode", "string_value": value}
             ok(c.post("/api/v1/features/featurestates/", json=body))
 
+    platform_key = setup_platform(c)
+    set_env_lines({"TFW_CONTROL_KEY": platform_key, "FOF_KEY": platform_key})
+    s.update({"platform_key": platform_key})
     s.update({"url": url, "project_id": proj["id"], "env_key": key, "env_id": env["id"],
               "dev_key": envs["Development"]["api_key"], "token": c.headers["Authorization"].split()[1]})
     save(s)
     print(f"project {proj['id']} ready. Production key {key[:6]}…  (state in {STATE.name})")
+
+
+def setup_platform(c: httpx.Client) -> str:
+    """A second organisation (the free plan allows one project per organisation) with the flags that
+    control our own tooling:
+      feature_health   read by the Flagsmith dashboard itself ("Flagsmith on Flagsmith") to show Feature Health
+      firewall_enforce Trait Firewall: off = monitor only, on = rewrite requests
+      firewall_policy  Trait Firewall: the policy, as remote config (edit it in the dashboard, with version history)
+    """
+    import yaml
+    orgs = {o["name"]: o for o in items(ok(c.get("/api/v1/organisations/")))}
+    org = orgs.get("Platform") or ok(c.post("/api/v1/organisations/", json={"name": "Platform"}))
+    projs = [p for p in items(ok(c.get("/api/v1/projects/"))) if p["name"] == "Platform"]
+    proj = projs[0] if projs else ok(c.post("/api/v1/projects/", json={"name": "Platform", "organisation": org["id"]}))
+    envs = {e["name"]: e for e in items(ok(c.get("/api/v1/environments/", params={"project": proj["id"]})))}
+    env = envs.get("Production") or ok(c.post("/api/v1/environments/", json={"name": "Production", "project": proj["id"]}))
+    feats = {f["name"] for f in items(ok(c.get(f"/api/v1/projects/{proj['id']}/features/")))}
+    policy = yaml.safe_load((ROOT.parent / "traits.policy.yaml").read_text())
+    want = [("feature_health", True, ""), ("firewall_enforce", False, ""),
+            ("firewall_policy", True, json.dumps(policy, indent=2))]
+    for name, on, val in want:
+        if name not in feats:
+            ok(c.post(f"/api/v1/projects/{proj['id']}/features/",
+                      json={"name": name, "default_enabled": on, "initial_value": val,
+                            "description": {"feature_health": "Shows Feature Health in this dashboard (Flagsmith on Flagsmith)",
+                                            "firewall_enforce": "Trait Firewall: off = monitor only, on = rewrite requests",
+                                            "firewall_policy": "Trait Firewall policy (JSON). The firewall reloads it within seconds."}[name]}))
+    return env["api_key"]
+
+
+def set_env_lines(values: dict[str, str]) -> None:
+    p = ROOT.parent / ".env"
+    lines = p.read_text().splitlines() if p.exists() else []
+    for k, v in values.items():
+        lines = [l for l in lines if not l.startswith(k + "=")] + [f"{k}={v}"]
+    p.write_text("\n".join(lines) + "\n")
 
 
 def make_users(n: int = 120) -> list[dict]:

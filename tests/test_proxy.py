@@ -89,3 +89,40 @@ def test_stats_never_hold_values(setup):
     text = c.get("/_tfw/api/stats").text
     assert "nani" not in text and "98450" not in text
     assert c.get("/_tfw").status_code == 200
+
+
+def test_flagsmith_controls_the_firewall(tmp_path):
+    """firewall_enforce off = monitor (forward the original, report what would change); policy comes from a flag."""
+    import time as _t
+    state = {"enforce": False}
+    seen = []
+    policy_json = json.dumps({"version": 1, "identifier": "keep", "traits": {"phone": "drop"}})
+
+    def upstream(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/v1/flags/" and request.headers.get("x-environment-key") == "control":
+            return httpx.Response(200, json=[
+                {"feature": {"name": "firewall_enforce"}, "enabled": state["enforce"], "feature_state_value": None},
+                {"feature": {"name": "firewall_policy"}, "enabled": True, "feature_state_value": policy_json}])
+        seen.append(json.loads(request.content) if request.content else None)
+        return httpx.Response(200, json={"flags": []})
+
+    app = create_app(Policy.from_dict(POLICY, secret="s"), "http://flagsmith", None,
+                     transport=httpx.MockTransport(upstream), control_key="control")
+    body = {"identifier": "u1", "traits": [{"trait_key": "phone", "trait_value": "+91 98450 12345"}]}
+    with TestClient(app) as c:
+        for _ in range(40):
+            if c.get("/_tfw/api/stats").json()["policy"]["source"].startswith("Flagsmith"):
+                break
+            _t.sleep(0.05)
+        stats = c.get("/_tfw/api/stats").json()
+        assert stats["mode"] == "monitor" and stats["policy"]["rules"] == {"phone": {"action": "drop", "into": None}}
+        c.post("/api/v1/identities/", headers=KEY, json=body)
+        assert seen[-1] == body                                  # monitor: original goes through
+        assert c.get("/_tfw/api/stats").json()["would"] == 1
+        state["enforce"] = True
+        for _ in range(80):
+            if c.get("/_tfw/api/stats").json()["mode"] == "enforce":
+                break
+            _t.sleep(0.05)
+        c.post("/api/v1/identities/", headers=KEY, json=body)
+        assert seen[-1] == {"identifier": "u1", "traits": []}    # enforce: phone dropped

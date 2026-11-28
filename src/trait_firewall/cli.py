@@ -34,7 +34,9 @@ def scan(db: Optional[str] = DB,
          project: list[int] = typer.Option(None, help="Only these project ids"),
          html: Optional[Path] = typer.Option(None, help="Write an HTML report"),
          json_out: Optional[Path] = typer.Option(None, "--json", help="Write the findings as JSON"),
-         write_policy: Optional[Path] = typer.Option(None, help="Write a suggested traits.policy.yaml")):
+         write_policy: Optional[Path] = typer.Option(None, help="Write a suggested traits.policy.yaml"),
+         health: bool = typer.Option(False, "--health", help="Mark affected features in Flagsmith's Feature Health"),
+         report_url: Optional[str] = typer.Option(None, help="Link to the report, shown in Feature Health")):
     """Find personal data stored in Flagsmith."""
     from .scan import scan_api, scan_db
     res = scan_db(db) if db else scan_api(_fs(), project)
@@ -67,6 +69,16 @@ def scan(db: Optional[str] = DB,
     if write_policy:
         write_policy.write_text(suggest_policy(data))
         typer.echo(f"suggested policy: {write_policy}")
+    if health:
+        from .health import report_health
+        pol = Policy.load(os.environ.get("TFW_POLICY")) if os.environ.get("TFW_POLICY") else None
+        rows = report_health(_fs(), data, report_url, pol)
+        bad = [r for r in rows if r["status"] == "unhealthy"]
+        typer.echo(f"\nFeature Health in Flagsmith: {len(bad)} unhealthy, {len(rows) - len(bad)} healthy")
+        for r in rows:
+            typer.echo(f"  {r['status']:9} {r['feature']:20} {r['environment']}"
+                       + (f"  ({r['problems']} problems)" if r["problems"] else "")
+                       + ("" if r["http"] < 300 else f"  HTTP {r['http']}"))
 
 
 def suggest_policy(data: dict) -> str:

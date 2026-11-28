@@ -17,6 +17,9 @@ rm -f demo/.demo-state.json
 
 step "1. An app that sends traits straight to Flagsmith (80 simulated family members)"
 uv run python demo/seed.py setup
+set -a; . ./.env; set +a
+docker compose up -d flagsmith firewall >/dev/null
+until curl -sf localhost:8000/health/liveness/ >/dev/null && curl -sf localhost:8080/_tfw/health >/dev/null; do sleep 2; done
 uv run python demo/seed.py traffic --count 80
 uv run python demo/seed.py override "$(head -1 demo/users.jsonl | python3 -c 'import sys,json;print(json.load(sys.stdin)["identifier"])')"
 export TFW_FLAGSMITH_TOKEN=$(python3 -c 'import json;print(json.load(open("demo/.demo-state.json"))["token"])')

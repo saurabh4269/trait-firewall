@@ -17,6 +17,10 @@ x-flagsmith-env: &flagsmith-env
   TASK_RUN_METHOD: TASK_PROCESSOR
   PROMETHEUS_ENABLED: 'true'
   EXPERIMENTATION_ENABLED: 'true'
+  # "Flagsmith on Flagsmith": the dashboard reads its own feature flags (e.g. feature_health) from this instance.
+  # demo/seed.py creates the Platform project and writes FOF_KEY into .env.
+  FLAGSMITH_ON_FLAGSMITH_API_URL: http://localhost:8000/api/v1/
+  FLAGSMITH_ON_FLAGSMITH_API_KEY: ${FOF_KEY:-}
 
 volumes:
   pgdata:
@@ -73,6 +77,8 @@ services:
       TFW_POLICY: /policy/traits.policy.yaml
       TFW_SECRET: ${TFW_SECRET:?set TFW_SECRET in .env}
       TFW_STORE: /data/seen.sqlite
+      # Flagsmith controls the firewall: firewall_enforce + firewall_policy in the Platform project
+      TFW_CONTROL_KEY: ${TFW_CONTROL_KEY:-}
     volumes:
       - ./traits.policy.yaml:/policy/traits.policy.yaml:ro
       - tfwdata:/data

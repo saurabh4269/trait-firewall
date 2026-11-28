@@ -17,6 +17,17 @@
 .ev .acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .arrow { color: var(--faint); }
 .empty { padding: 28px 16px; color: var(--muted); text-align: center; }
+.mode { display: flex; align-items: center; gap: 14px; margin-top: 18px; padding: 14px 18px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); }
+.mode .big { font-weight: 650; font-size: 15px; }
+.mode .why { color: var(--muted); font-size: 13px; }
+.mode.enforce { border-color: color-mix(in srgb, var(--ok) 35%, var(--line)); background: var(--ok-bg); }
+.mode.enforce .big { color: var(--ok); }
+.mode.monitor { border-color: color-mix(in srgb, var(--risk) 35%, var(--line)); background: var(--risk-bg); }
+.mode.monitor .big { color: var(--risk); }
+.mode .src { margin-left: auto; text-align: right; font-size: 12px; color: var(--muted); }
+.chip.would { background: var(--risk-bg); color: var(--risk); }
+.ev.monitor { border-left: 3px solid var(--risk); }
+.ev.enforce { border-left: 3px solid var(--ok); }
 </style></head>
 <body><div class="wrap">
   <div class="top">
@@ -25,17 +36,18 @@
   </div>
   <h1>What reaches Flagsmith</h1>
   <p class="sub">Every identify, trait and experiment event passes through this firewall first. Values are never shown or stored here.</p>
+  <div class="mode" id="mode"><div><div class="big">…</div><div class="why"></div></div><div class="src"></div></div>
 
   <div class="stats">
     <div class="stat"><div class="n" id="s-req">0</div><div class="l">requests forwarded</div></div>
     <div class="stat"><div class="n" id="s-ids">0</div><div class="l">identities</div></div>
-    <div class="stat ok"><div class="n" id="s-kept">0</div><div class="l">personal values kept out of storage</div></div>
+    <div class="stat ok"><div class="n" id="s-kept">0</div><div class="l" id="l-kept">personal values kept out of storage</div></div>
     <div class="stat"><div class="n" id="s-rw">0</div><div class="l">requests rewritten</div></div>
   </div>
 
   <div class="cols">
     <div>
-      <h2>Policy</h2>
+      <h2>Policy <span id="psrc" style="font-weight:400;color:var(--faint);font-size:12px"></span></h2>
       <div class="card" id="policy"></div>
       <h2>By trait</h2>
       <div class="card" id="bykey"><div class="empty">No rewrites yet</div></div>
@@ -51,11 +63,11 @@ const CHIP = { derive: "ok", drop: "ok", hash: "ok", transient: "info", scrub: "
 const VERB = { derive: "→", drop: "dropped", hash: "hashed", transient: "not stored", scrub: "redacted" };
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 let seen = 0;
-function chip(a) {
+function chip(a, would) {
   const k = a.key === "$identifier" ? "identifier" : a.key === "$metadata" ? "metadata" : a.key;
   const body = a.action === "derive" ? `${esc(k)} <span class="arrow">→</span> ${esc(a.into)}` : `${esc(k)} ${VERB[a.action] || esc(a.action)}`;
   const why = a.reason === "detected" ? ` title="found ${esc(a.kind)} in the value"` : "";
-  return `<span class="chip ${CHIP[a.action] || ""}"${why}>${body}${a.reason === "detected" ? " ·&nbsp;auto" : ""}</span>`;
+  return `<span class="chip ${would ? "would" : (CHIP[a.action] || "")}"${why}>${would ? "would: " : ""}${body}${a.reason === "detected" ? " ·&nbsp;auto" : ""}</span>`;
 }
 async function tick() {
   try {
@@ -67,19 +79,28 @@ async function tick() {
     document.getElementById("s-rw").textContent = s.rewritten;
     const kept = ["derive", "drop", "hash", "transient", "scrub"].reduce((n, k) => n + (s.by_action[k] || 0), 0);
     document.getElementById("s-kept").textContent = kept;
+    const m = document.getElementById("mode"), enf = s.mode === "enforce", c = s.control || {};
+    m.className = "mode " + s.mode;
+    m.querySelector(".big").textContent = enf ? "Enforcing" : "Monitor only";
+    m.querySelector(".why").textContent = enf ? "Requests are rewritten before Flagsmith stores anything."
+      : `Personal data still reaches Flagsmith. ${s.would} request${s.would === 1 ? "" : "s"} would have been rewritten.`;
+    m.querySelector(".src").innerHTML = c.from_flagsmith
+      ? `controlled by Flagsmith flag <span class="mono">firewall_enforce</span><br>policy from <span class="mono">firewall_policy</span>${c.error ? " · <b>Flagsmith unreachable, last state kept</b>" : ""}`
+      : `mode and policy from local file`;
     const rules = Object.entries(s.policy.rules);
+    document.getElementById("psrc").textContent = "· " + s.policy.source.replace("/policy/", "");
     document.getElementById("policy").innerHTML =
       `<div class="rule"><span class="mono">identifier</span><span class="chip">${esc(s.policy.identifier)}</span></div>` +
       rules.map(([k, r]) => `<div class="rule"><span class="mono">${esc(k)}</span><span class="chip ${CHIP[r.action] || ""}">${esc(r.action)}${r.into ? " → " + esc(r.into) : ""}</span></div>`).join("") +
       `<div class="rule"><span class="mono" style="color:var(--faint)">any other trait</span><span class="chip">${esc(s.policy.default)}; personal data found → ${esc(s.policy.on_detect)}</span></div>`;
     if (s.by_key.length) document.getElementById("bykey").innerHTML = s.by_key.map(b =>
       `<div class="rule"><span>${chip({ key: b.key, action: b.action, into: (s.policy.rules[b.key] || {}).into })}</span><span class="mono">${b.count}</span></div>`).join("");
-    if (s.recent.length && s.rewritten !== seen) {
-      seen = s.rewritten;
-      document.getElementById("feed").innerHTML = s.recent.map(e => `<div class="ev">
+    if (s.recent.length && s.rewritten + s.would !== seen) {
+      seen = s.rewritten + s.would;
+      document.getElementById("feed").innerHTML = s.recent.map(e => `<div class="ev ${e.monitor ? "monitor" : "enforce"}">
         <div class="meta"><span>${new Date(e.t * 1000).toLocaleTimeString()}</span><span class="mono">${esc(e.path.replace("/api/v1/", ""))}</span>
         ${e.identity ? `<span class="mono">id ${esc(e.identity)}</span>` : ""}</div>
-        <div class="acts">${e.actions.map(chip).join("")}</div></div>`).join("");
+        <div class="acts">${e.actions.map(a => chip(a, e.monitor)).join("")}</div></div>`).join("");
     }
   } catch (e) { document.getElementById("up").textContent = "firewall not reachable"; document.querySelector(".pulse").style.cssText = "background:var(--faint);animation:none"; }
 }

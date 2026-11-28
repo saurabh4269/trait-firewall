@@ -6,6 +6,7 @@ Everything else passes through unchanged. The proxy never logs or stores a trait
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import re
@@ -20,6 +21,8 @@ from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse, Response
 from starlette.routing import Route
+
+import yaml
 
 from .policy import Action, Policy
 from .store import SeenStore
@@ -38,18 +41,25 @@ class Stats:
         self.by_key: Counter[tuple[str, str]] = Counter()
         self.recent: deque[dict] = deque(maxlen=60)
         self.identities: set[str] = set()
+        self.would = 0
+        self.by_action_monitor: Counter[str] = Counter()
 
-    def record(self, path: str, actions: list[Action], identifier_out: str | None) -> None:
+    def record(self, path: str, actions: list[Action], identifier_out: str | None, monitor: bool = False) -> None:
         if identifier_out:
             self.identities.add(identifier_out)
         if not actions:
             return
-        self.rewritten += 1
-        for a in actions:
-            self.by_action[a.action] += 1
-            self.by_key[(a.key, a.action)] += 1
+        if monitor:
+            self.would += 1
+            for a in actions:
+                self.by_action_monitor[a.action] += 1
+        else:
+            self.rewritten += 1
+            for a in actions:
+                self.by_action[a.action] += 1
+                self.by_key[(a.key, a.action)] += 1
         self.recent.appendleft({
-            "t": time.time(), "path": path,
+            "t": time.time(), "path": path, "monitor": monitor,
             # the stored identifier is safe to show: it is either not personal data or already hashed
             "identity": identifier_out,
             "actions": [{"key": a.key, "action": a.action, "kind": a.kind, "into": a.into, "reason": a.reason}
@@ -63,24 +73,78 @@ class Stats:
             "rewritten": self.rewritten,
             "identities": len(self.identities),
             "by_action": dict(self.by_action),
+            "would": self.would,
+            "by_action_monitor": dict(self.by_action_monitor),
             "by_key": [{"key": k, "action": a, "count": c} for (k, a), c in self.by_key.most_common(20)],
             "recent": list(self.recent)[:25],
         }
 
 
+class Control:
+    """Flagsmith controls the firewall: `firewall_enforce` (on/off) and `firewall_policy` (the policy as remote config).
+
+    Read from a control environment of the same Flagsmith every few seconds. If Flagsmith cannot be reached,
+    the last known state stays in force. Before the first successful read the firewall enforces (fails closed).
+    """
+
+    def __init__(self, policy: Policy, key: str | None, interval: float = float(os.environ.get("TFW_CONTROL_INTERVAL", "2"))) -> None:
+        self.policy, self.key, self.interval = policy, key, interval
+        self.enforce = True
+        self.version: str | None = None
+        self.last_ok: float | None = None
+        self.error: str | None = None
+        self.changes: list[dict] = []
+
+    async def run(self, client: httpx.AsyncClient) -> None:
+        while True:
+            await self.poll(client)
+            await asyncio.sleep(self.interval)
+
+    async def poll(self, client: httpx.AsyncClient) -> None:
+        try:
+            r = await client.get("/api/v1/flags/", headers={"X-Environment-Key": self.key})
+            r.raise_for_status()
+            flags = {f["feature"]["name"]: f for f in r.json()}
+            if "firewall_enforce" in flags:
+                new = bool(flags["firewall_enforce"]["enabled"])
+                if new != self.enforce or self.last_ok is None:
+                    self._log("enforce" if new else "monitor")
+                self.enforce = new
+            pf = flags.get("firewall_policy")
+            if pf and pf.get("enabled") and pf.get("feature_state_value"):
+                v = str(pf["feature_state_value"])
+                if v != self.version:
+                    pol = Policy.from_dict(yaml.safe_load(v), source="Flagsmith flag firewall_policy")
+                    if pol.needs_secret() and not pol.secret:
+                        raise ValueError("policy from Flagsmith needs TFW_SECRET")
+                    self.policy, self.version = pol, v
+                    self._log("policy updated")
+            self.last_ok, self.error = time.time(), None
+        except Exception as e:   # keep the last known state
+            self.error = f"{type(e).__name__}: {str(e)[:120]}"
+
+    def _log(self, what: str) -> None:
+        self.changes.insert(0, {"t": time.time(), "what": what})
+        del self.changes[10:]
+
+
 def create_app(policy: Policy, upstream: str, store_path: str | None = None,
-               transport: httpx.AsyncBaseTransport | None = None) -> Starlette:
+               transport: httpx.AsyncBaseTransport | None = None, control_key: str | None = None) -> Starlette:
     if policy.needs_secret() and not policy.secret:
         raise SystemExit("policy hashes values but TFW_SECRET is not set; refusing to start")
     upstream = upstream.rstrip("/")
     stats = Stats()
     store = SeenStore(store_path) if store_path else None
     client: dict[str, httpx.AsyncClient] = {}
+    control = Control(policy, control_key)
 
     @asynccontextmanager
     async def lifespan(app):
         client["c"] = httpx.AsyncClient(base_url=upstream, timeout=15.0, transport=transport)
+        task = asyncio.create_task(control.run(client["c"])) if control_key else None
         yield
+        if task:
+            task.cancel()
         await client["c"].aclose()
         if store:
             store.close()
@@ -105,6 +169,9 @@ def create_app(policy: Policy, upstream: str, store_path: str | None = None,
             return await forward(request, path, None, request.url.query)
 
         norm = path.rstrip("/")
+        orig_path = path
+        policy = control.policy
+        monitor = not control.enforce
         raw = await request.body()
         data: Any = None
         if raw:
@@ -141,7 +208,7 @@ def create_app(policy: Policy, upstream: str, store_path: str | None = None,
             data, acts, ident_out = _trait_obj(policy, data)
             actions += acts
             seen(env_key, ident_out)
-            if data is None:   # nothing may be stored
+            if data is None and not monitor:   # nothing may be stored
                 stats.record(norm, actions, ident_out)
                 return JSONResponse({"trait_key": key, "trait_value": None}, status_code=200)
 
@@ -154,7 +221,7 @@ def create_app(policy: Policy, upstream: str, store_path: str | None = None,
                 if item2 is not None:
                     new.append(item2)
             data = new
-            if not data:
+            if not data and not monitor:
                 stats.record(norm, actions, ident_out)
                 return JSONResponse([], status_code=200)
 
@@ -189,15 +256,17 @@ def create_app(policy: Policy, upstream: str, store_path: str | None = None,
             new, acts = policy.apply_traits([{"trait_key": unquote(m["key"]), "trait_value": data.get("trait_value")}])
             actions += acts
             stored = [t for t in new if not t.get("transient")]
-            if not stored:   # nothing may be stored: answer like Flagsmith would without storing
+            if not stored and not monitor:   # nothing may be stored: answer like Flagsmith would without storing
                 stats.record(path, actions, ident_out)
                 return JSONResponse({"trait_key": unquote(m["key"]), "trait_value": None}, status_code=200)
-            t = stored[0]
+            t = stored[0] if stored else {"trait_key": unquote(m["key"]), "trait_value": None}
             path = f"/api/v1/identities/{quote(str(ident_out), safe='')}/traits/{quote(t['trait_key'], safe='')}"
             data = {"trait_value": t["trait_value"]}
             seen(env_key, ident_out)
 
-        stats.record(norm, actions, ident_out)
+        stats.record(norm, actions, ident_out, monitor)
+        if monitor:   # report what would change, send the original
+            return await forward(request, orig_path, raw, request.url.query)
         body = json.dumps(data).encode() if data is not None else raw
         return await forward(request, path, body, query)
 
@@ -207,10 +276,14 @@ def create_app(policy: Policy, upstream: str, store_path: str | None = None,
 
     async def api_stats(request: Request) -> Response:
         snap = stats.snapshot()
-        snap["policy"] = {"source": policy.source, "identifier": policy.identifier,
-                          "default": policy.default, "on_detect": policy.on_detect,
-                          "rules": {k: {"action": r.action, "into": r.into} for k, r in policy.traits.items()}}
+        pol = control.policy
+        snap["policy"] = {"source": pol.source, "identifier": pol.identifier,
+                          "default": pol.default, "on_detect": pol.on_detect,
+                          "rules": {k: {"action": r.action, "into": r.into} for k, r in pol.traits.items()}}
         snap["upstream"] = upstream
+        snap["mode"] = "enforce" if control.enforce else "monitor"
+        snap["control"] = {"from_flagsmith": bool(control_key), "last_ok_s": (round(time.time() - control.last_ok, 1)
+                           if control.last_ok else None), "error": control.error, "changes": control.changes}
         return JSONResponse(snap)
 
     async def health(request: Request) -> Response:
@@ -251,5 +324,6 @@ def main() -> None:  # pragma: no cover - used by the container
     import uvicorn
     policy = Policy.load(os.environ.get("TFW_POLICY") or None)
     app = create_app(policy, os.environ.get("TFW_UPSTREAM", "http://localhost:8000"),
-                     os.environ.get("TFW_STORE", "/data/tfw-seen.sqlite"))
+                     os.environ.get("TFW_STORE", "/data/tfw-seen.sqlite"),
+                     control_key=os.environ.get("TFW_CONTROL_KEY") or None)
     uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("TFW_PORT", "8080")))
