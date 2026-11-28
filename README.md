@@ -122,6 +122,8 @@ signature OK
 Personal data: 0 values, 0 people.
 ```
 
+Your numbers will be close but not identical. `TFW_SECRET` is random per clone, so the hashed identifiers fall into different rollout buckets, and the audit log count depends on timing. On a clean clone we got 523 values, 192 hidden, and 67/120 identical apart from the split.
+
 Open `out/scan-before.html`, `out/scan-after.html`, `out/receipt.html`, and the live view at http://localhost:8080/_tfw.
 
 **All users in the demo are simulated.** `demo/users.jsonl` comes from Faker (`en_IN`, fixed seed). The project mirrors how Memories used Flagsmith: elder mode for Hindi-speaking elders, a beta list, a staff segment and a 30% rollout.
